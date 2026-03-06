@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>COSMOS — Your Birth Chart</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#000005;font-family:system-ui,-apple-system,sans-serif;color:#f0ecff;overflow-x:hidden}
+  input:focus{border-color:rgba(200,170,255,0.55)!important;background:rgba(255,255,255,0.06)!important;outline:none}
+  button:hover{opacity:.85}
+  ::-webkit-scrollbar{width:3px}
+  ::-webkit-scrollbar-thumb{background:rgba(200,170,255,0.18);border-radius:3px}
+  @keyframes dot{0%,80%,100%{opacity:0;transform:scale(.45)}40%{opacity:1;transform:scale(1)}}
+  @keyframes su{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  @media print{button{display:none}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useRef,useEffect}=React;
+
+const PLANETS=["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"];
+const PSYM={Sun:"☉",Moon:"☽",Mars:"♂",Mercury:"☿",Jupiter:"♃",Venus:"♀",Saturn:"♄",Rahu:"☊",Ketu:"☋"};
+const PCOL={Sun:"#FFD770",Moon:"#E8E8FF",Mars:"#FF6B8A",Mercury:"#7EFFC5",Jupiter:"#FFB347",Venus:"#FF9ECD",Saturn:"#A0B4D0",Rahu:"#C97EFF",Ketu:"#9B8FFF"};
+const SIGNS=["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+const SSYM=["♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓"];
+const NAKS=["Ashwini","Bharani","Krittika","Rohini","Mrigashira","Ardra","Punarvasu","Pushya","Ashlesha","Magha","Purva Phalguni","Uttara Phalguni","Hasta","Chitra","Swati","Vishakha","Anuradha","Jyeshtha","Mula","Purva Ashadha","Uttara Ashadha","Shravana","Dhanishtha","Shatabhisha","Purva Bhadrapada","Uttara Bhadrapada","Revati"];
+const DL=["Ketu","Venus","Sun","Moon","Mars","Rahu","Jupiter","Saturn","Mercury"];
+const DY={Ketu:7,Venus:20,Sun:6,Moon:10,Mars:7,Rahu:18,Jupiter:16,Saturn:19,Mercury:17};
+const LL={0:"Mars",1:"Venus",2:"Mercury",3:"Moon",4:"Sun",5:"Mercury",6:"Venus",7:"Mars",8:"Jupiter",9:"Saturn",10:"Saturn",11:"Jupiter"};
+const LUCKY={
+  Sun:{gem:"Ruby",colorName:"Deep Red",col:"#DC2626",num:1,metal:"Gold",day:"Sunday"},
+  Moon:{gem:"Pearl",colorName:"Ivory",col:"#F1F5F9",num:2,metal:"Silver",day:"Monday"},
+  Mars:{gem:"Red Coral",colorName:"Coral",col:"#EF4444",num:9,metal:"Copper",day:"Tuesday"},
+  Mercury:{gem:"Emerald",colorName:"Emerald",col:"#22C55E",num:5,metal:"Bronze",day:"Wednesday"},
+  Jupiter:{gem:"Yellow Sapphire",colorName:"Gold",col:"#EAB308",num:3,metal:"Gold",day:"Thursday"},
+  Venus:{gem:"Diamond",colorName:"Rose",col:"#EC4899",num:6,metal:"Silver",day:"Friday"},
+  Saturn:{gem:"Blue Sapphire",colorName:"Indigo",col:"#6366F1",num:8,metal:"Iron",day:"Saturday"},
+  Rahu:{gem:"Hessonite",colorName:"Violet",col:"#9333EA",num:4,metal:"Lead",day:"Saturday"},
+  Ketu:{gem:"Cat's Eye",colorName:"Grey",col:"#78716C",num:7,metal:"Iron",day:"Tuesday"},
+};
+
+const norm=d=>((d%360)+360)%360;
+const rad=d=>d*Math.PI/180;
+function jd(y,m,d,h){if(m<=2){y--;m+=12;}const A=Math.floor(y/100),B=2-A+Math.floor(A/4);return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+h/24+B-1524.5;}
+
+function calcChart(date,time,lat,lon){
+  const[y,mo,dy]=date.split("-").map(Number);
+  const[hr,mn]=time.split(":").map(Number);
+  const JD=jd(y,mo,dy,hr+mn/60-5.5);
+  const T=(JD-2451545)/36525,dd=JD-2451545;
+  const ayan=23.85+T*0.0136;
+  const g=rad(357.529+0.98560028*dd);
+  const raw={
+    Sun:norm(280.460+360.9856474*dd+1.915*Math.sin(g)+0.020*Math.sin(2*g)),
+    Moon:norm(218.316+13.176396*dd+6.289*Math.sin(rad(134.963+13.064993*dd))),
+    Mars:norm(355.433+0.52402543*dd),Mercury:norm(252.251+4.09233445*dd),
+    Jupiter:norm(34.351+0.08308676*dd),Venus:norm(181.980+1.60213022*dd),
+    Saturn:norm(50.077+0.03344873*dd),Rahu:norm(125.044-0.05295376*dd),
+  };
+  raw.Ketu=norm(raw.Rahu+180);
+  const sid={};PLANETS.forEach(p=>{sid[p]=norm(raw[p]-ayan);});
+  const GMST=norm(280.46061837+360.98564736629*dd);
+  const LST=norm(GMST+lon);
+  const obl=23.4393-0.0130*T;
+  const ascR=Math.atan2(Math.cos(rad(LST)),-Math.sin(rad(LST))*Math.cos(rad(obl))-Math.tan(rad(lat))*Math.sin(rad(obl)));
+  const asc=norm(ascR*180/Math.PI-ayan);
+  const res={_asc:{lon:asc,sign:Math.floor(asc/30),deg:(asc%30).toFixed(1)}};
+  PLANETS.forEach(p=>{const l=sid[p],hi=((Math.floor(norm(l-asc)/30))%12+12)%12;res[p]={lon:l,sign:Math.floor(l/30),house:hi+1,nak:Math.floor(l/13.3333)%27,deg:(l%30).toFixed(1)};});
+  const nakIdx=Math.floor(sid.Moon/13.3333)%27,lordIdx=nakIdx%9,elapsed=(sid.Moon%13.3333)/13.3333;
+  const dashas=[];let dp=new Date(`${date}T${time}:00`);
+  dp=new Date(dp.getTime()-elapsed*DY[DL[lordIdx]]*365.25*24*3600*1000);
+  for(let i=0;i<9;i++){const lord=DL[(lordIdx+i)%9],yrs=i===0?DY[lord]*(1-elapsed):DY[lord];const start=new Date(dp),end=new Date(dp.getTime()+yrs*365.25*24*3600*1000);dashas.push({lord,years:yrs,start,end});dp=end;}
+  res._dashas=dashas;return res;
+}
+
+async function searchCities(q){
+  if(q.length<2)return[];
+  try{const r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5`);const d=await r.json();return d.map(x=>({label:x.display_name.split(",").slice(0,3).join(","),lat:parseFloat(x.lat),lon:parseFloat(x.lon)}));}catch{return[];}
+}
+
+function Starfield({shake}){
+  const canvasRef=useRef(null);
+  const starsRef=useRef([]);
+  const animRef=useRef(null);
+  useEffect(()=>{
+    const c=canvasRef.current;const ctx=c.getContext("2d");
+    const resize=()=>{c.width=window.innerWidth;c.height=window.innerHeight;};
+    resize();window.addEventListener("resize",resize);
+    starsRef.current=Array.from({length:260},()=>({
+      x:Math.random(),y:Math.random(),tx:Math.random(),ty:Math.random(),
+      r:Math.random()*1.6+0.3,a:Math.random()*0.7+0.1,da:(Math.random()-0.5)*0.003,
+      speed:0.002+Math.random()*0.004,
+    }));
+    const draw=()=>{
+      ctx.clearRect(0,0,c.width,c.height);
+      ctx.fillStyle="#000005";ctx.fillRect(0,0,c.width,c.height);
+      starsRef.current.forEach(s=>{
+        s.x+=(s.tx-s.x)*s.speed;s.y+=(s.ty-s.y)*s.speed;
+        if(Math.abs(s.x-s.tx)<0.001&&Math.abs(s.y-s.ty)<0.001){s.tx=Math.random();s.ty=Math.random();}
+        s.a=Math.max(0.05,Math.min(0.85,s.a+s.da));
+        const px=s.x*c.width,py=s.y*c.height;
+        ctx.beginPath();ctx.arc(px,py,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(210,200,255,${s.a})`;ctx.fill();
+        if(s.r>1.1){ctx.beginPath();ctx.arc(px,py,s.r*2.5,0,Math.PI*2);ctx.fillStyle=`rgba(180,160,255,${s.a*0.12})`;ctx.fill();}
+      });
+      animRef.current=requestAnimationFrame(draw);
+    };
+    draw();
+    return()=>{window.removeEventListener("resize",resize);cancelAnimationFrame(animRef.current);};
+  },[]);
+  useEffect(()=>{
+    if(!shake)return;
+    starsRef.current.forEach(s=>{s.tx=Math.random();s.ty=Math.random();s.speed=0.012+Math.random()*0.018;});
+    const t=setTimeout(()=>{starsRef.current.forEach(s=>{s.speed=0.002+Math.random()*0.004;});},800);
+    return()=>clearTimeout(t);
+  },[shake]);
+  return <canvas ref={canvasRef} style={{position:"fixed",inset:0,zIndex:0,pointerEvents:"none"}}/>;
+}
+
+function KundliChart({chart,onPlanetClick}){
+  const[tick,setTick]=useState(0);
+  useEffect(()=>{const t=setInterval(()=>setTick(k=>k+1),60);return()=>clearInterval(t);},[]);
+  const hmap={};for(let i=1;i<=12;i++)hmap[i]=[];
+  PLANETS.forEach(p=>{hmap[chart[p].house].push(p);});
+  const cp={1:{cx:225,cy:52},2:{cx:378,cy:52},3:{cx:378,cy:225},4:{cx:378,cy:398},5:{cx:225,cy:398},6:{cx:72,cy:398},7:{cx:72,cy:225},8:{cx:72,cy:52},9:{cx:225,cy:158},10:{cx:148,cy:225},11:{cx:225,cy:292},12:{cx:302,cy:225}};
+  const glow=0.4+0.35*Math.sin(tick*0.07);
+  return(
+    <svg width="100%" viewBox="0 0 450 450" style={{maxWidth:420,display:"block",margin:"0 auto"}}>
+      <defs>
+        <filter id="fg"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="fs"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect width="450" height="450" fill="#000008" rx="16"/>
+      <ellipse cx="225" cy="225" rx="180" ry="180" fill="none" stroke={`rgba(120,80,255,${glow*0.18})`} strokeWidth="70" filter="url(#fg)"/>
+      {[0,150,300,450].map(v=><g key={v}><line x1={v} y1={0} x2={v} y2={450} stroke="rgba(180,130,255,0.25)" strokeWidth="1"/><line x1={0} y1={v} x2={450} y2={v} stroke="rgba(180,130,255,0.25)" strokeWidth="1"/></g>)}
+      <line x1={150} y1={150} x2={300} y2={300} stroke="rgba(180,130,255,0.25)" strokeWidth="1"/>
+      <line x1={300} y1={150} x2={150} y2={300} stroke="rgba(180,130,255,0.25)" strokeWidth="1"/>
+      <polygon points="150,0 300,0 225,150" fill={`rgba(110,60,255,${glow*0.14})`} stroke={`rgba(190,150,255,${glow*0.8})`} strokeWidth="1.5"/>
+      {Object.entries(cp).map(([h,p])=><text key={h} x={p.cx} y={p.cy+5} textAnchor="middle" fill="rgba(190,150,255,0.35)" fontSize="11" fontFamily="system-ui,sans-serif">{h}</text>)}
+      <text x={225} y={24} textAnchor="middle" fill={`rgba(200,160,255,${0.7+glow*0.3})`} fontSize="18" fontFamily="serif" filter="url(#fg)">{SSYM[chart._asc.sign]}</text>
+      <text x={225} y={37} textAnchor="middle" fill="rgba(190,150,255,0.55)" fontSize="7" fontFamily="system-ui,sans-serif" letterSpacing="2">LAGNA</text>
+      <text x={225} y={242} textAnchor="middle" fill={`rgba(110,60,255,${glow*0.09})`} fontSize="90" fontFamily="serif">ॐ</text>
+      {Object.entries(hmap).map(([house,planets])=>{
+        if(!planets.length)return null;
+        const pos=cp[parseInt(house)];if(!pos)return null;
+        return planets.map((p,i)=>{
+          const yo=(i-(planets.length-1)/2)*18;
+          const g2=0.55+0.45*Math.sin(tick*0.065+i*1.3);
+          return(
+            <g key={p} onClick={()=>onPlanetClick(p)} style={{cursor:"pointer"}}>
+              <circle cx={pos.cx} cy={pos.cy+yo} r="11" fill={`${PCOL[p]}18`} filter="url(#fs)"/>
+              <text x={pos.cx} y={pos.cy+yo+7} textAnchor="middle" fill={PCOL[p]} fontSize="17" fontFamily="serif" style={{filter:`drop-shadow(0 0 ${5+g2*6}px ${PCOL[p]})`}}>{PSYM[p]}</text>
+              <text x={pos.cx} y={pos.cy+yo+18} textAnchor="middle" fill={PCOL[p]} fontSize="6.5" fontFamily="system-ui,sans-serif" opacity="0.8">{p.slice(0,3).toUpperCase()}</text>
+            </g>
+          );
+        });
+      })}
+    </svg>
+  );
+}
+
+const F="system-ui,-apple-system,sans-serif";
+const CARD={background:"rgba(255,255,255,0.03)",border:"1px solid rgba(200,170,255,0.22)",borderRadius:18,padding:22,marginBottom:14};
+const CARD_T={fontSize:12,color:"rgba(210,185,255,0.6)",letterSpacing:3,marginBottom:16,fontFamily:F,fontWeight:500,textTransform:"uppercase"};
+const LBL={display:"block",fontSize:11,color:"rgba(210,185,255,0.55)",letterSpacing:2,marginBottom:6,fontFamily:F,fontWeight:500};
+const INP={width:"100%",background:"rgba(255,255,255,0.04)",border:"1px solid rgba(200,170,255,0.3)",borderRadius:10,color:"#f0ecff",padding:"10px 14px",fontSize:14,fontFamily:F,outline:"none",boxSizing:"border-box"};
+const BTN={background:"rgba(150,100,255,0.15)",border:"1px solid rgba(200,170,255,0.35)",color:"#d8c8ff",borderRadius:10,padding:"10px 20px",cursor:"pointer",fontSize:13,letterSpacing:1,fontFamily:F,fontWeight:500};
+
+function App(){
+  const[step,setStep]=useState("form");
+  const[form,setForm]=useState({name:"",date:"",time:"",city:"Pavagada, Karnataka, India",lat:14.10,lon:77.27});
+  const[cityQ,setCityQ]=useState("Pavagada, Karnataka, India");
+  const[citySuggs,setCitySuggs]=useState([]);
+  const[cityLoading,setCityLoading]=useState(false);
+  const[chart,setChart]=useState(null);
+  const[tab,setTab]=useState("chart");
+  const[msgs,setMsgs]=useState([]);
+  const[inp,setInp]=useState("");
+  const[loading,setLoading]=useState(false);
+  const[chatOpen,setChatOpen]=useState(false);
+  const[pulse,setPulse]=useState(0);
+  const[shake,setShake]=useState(0);
+  const[form2,setForm2]=useState({name:"",date:"",time:"",city:"",lat:28.6,lon:77.2});
+  const[city2Q,setCity2Q]=useState("");
+  const[city2Suggs,setCity2Suggs]=useState([]);
+  const bottomRef=useRef(null);
+  const cityTimer=useRef(null);
+  const city2Timer=useRef(null);
+
+  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[msgs,loading]);
+  useEffect(()=>{const t=setInterval(()=>setPulse(p=>(p+1)%100),50);return()=>clearInterval(t);},[]);
+  useEffect(()=>{
+    let timer;
+    const next=()=>{timer=setTimeout(()=>{setShake(s=>s+1);next();},8000+Math.random()*7000);};
+    next();return()=>clearTimeout(timer);
+  },[]);
+
+  const triggerShake=()=>setShake(s=>s+1);
+
+  const handleCityInput=v=>{
+    setCityQ(v);triggerShake();
+    clearTimeout(cityTimer.current);
+    if(v.length<2){setCitySuggs([]);return;}
+    setCityLoading(true);
+    cityTimer.current=setTimeout(async()=>{const r=await searchCities(v);setCitySuggs(r);setCityLoading(false);},400);
+  };
+  const handleCity2Input=v=>{
+    setCity2Q(v);
+    clearTimeout(city2Timer.current);
+    if(v.length<2){setCity2Suggs([]);return;}
+    city2Timer.current=setTimeout(async()=>{const r=await searchCities(v);setCity2Suggs(r);},400);
+  };
+  const selectCity=c=>{setForm({...form,city:c.label,lat:c.lat,lon:c.lon});setCityQ(c.label);setCitySuggs([]);};
+  const selectCity2=c=>{setForm2({...form2,city:c.label,lat:c.lat,lon:c.lon});setCity2Q(c.label);setCity2Suggs([]);};
+
+  const generate=()=>{
+    if(!form.date||!form.time)return;
+    const c=calcChart(form.date,form.time,form.lat,form.lon);
+    setChart(c);
+    const now=new Date(),cd=c._dashas.find(d=>now>=d.start&&now<=d.end);
+    setMsgs([{role:"assistant",text:`Hey${form.name?" "+form.name:""}! Your chart's ready.\n\nYour rising sign is ${SIGNS[c._asc.sign]} and your moon sign is ${SIGNS[c.Moon.sign]}.${cd?` You're currently in your ${cd.lord} period, which runs until ${cd.end.toLocaleDateString("en-IN",{year:"numeric",month:"short"})}.`:""}\n\nAsk me anything — career, love, what's coming up. I'll keep it straight with you.`}]);
+    setStep("app");setTab("chart");triggerShake();
+  };
+
+  const buildSys=()=>{
+    if(!chart)return"";
+    let s=`You are Cosmos, a calm, warm, honest astrology companion. Talk like a knowledgeable friend — plain English, no mystical language, no guru talk. Be direct and personal. If something looks tough, say so honestly but kindly.\n\nUser: ${form.name||"friend"}, born ${form.date} at ${form.time} in ${form.city}.\nRising: ${SIGNS[chart._asc.sign]}\n`;
+    PLANETS.forEach(p=>{s+=`${p}: ${SIGNS[chart[p].sign]}, house ${chart[p].house}, ${NAKS[chart[p].nak]}\n`;});
+    const mangal=[1,2,4,7,8,12].includes(chart.Mars.house);
+    const ks=PLANETS.filter(p=>p!=="Rahu"&&p!=="Ketu").every(p=>{const dv=norm(chart[p].lon-chart.Rahu.lon);return dv<norm(chart.Ketu.lon-chart.Rahu.lon);});
+    s+=`Mangal Dosha: ${mangal?"yes, Mars house "+chart.Mars.house:"no"}\nKaal Sarp Dosha: ${ks?"yes":"no"}\n`;
+    const now=new Date(),cd=chart._dashas.find(d=>now>=d.start&&now<=d.end);
+    if(cd)s+=`Current dasha: ${cd.lord} until ${cd.end.toLocaleDateString()}\n`;
+    s+=`\nMax 180 words. Short paragraphs. Conversational. No bullet spam. Focus on career and love when relevant.`;
+    return s;
+  };
+
+  const ask=async(q)=>{
+    const question=q||inp.trim();
+    if(!question||!chart)return;
+    setInp("");setChatOpen(true);triggerShake();
+    const newMsgs=[...msgs,{role:"user",text:question}];
+    setMsgs(newMsgs);setLoading(true);
+    try{
+      const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:600,system:buildSys(),messages:newMsgs.map(m=>({role:m.role==="assistant"?"assistant":"user",content:m.text}))})});
+      const data=await res.json();
+      const text=data.content?.map(c=>c.text||"").join("")||"Something went wrong, try again.";
+      setMsgs([...newMsgs,{role:"assistant",text}]);
+    }catch{setMsgs([...newMsgs,{role:"assistant",text:"Couldn't connect. Try again in a sec."}]);}
+    setLoading(false);
+  };
+
+  const glowP=0.5+0.5*Math.sin(pulse*0.063);
+  const TABS=chart?[{id:"chart",label:"Chart"},{id:"planets",label:"Planets"},{id:"dashas",label:"Dashas"},{id:"lucky",label:"Lucky"},{id:"compatibility",label:"Compatibility"}]:[];
+
+  if(step==="form") return(
+    <div style={{minHeight:"100vh",background:"#000005",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:F,position:"relative",overflow:"hidden"}}>
+      <Starfield shake={shake}/>
+      <div style={{position:"relative",zIndex:2,width:"100%",maxWidth:460,padding:"0 20px"}}>
+        <div style={{textAlign:"center",marginBottom:36}}>
+          <div style={{fontSize:46,fontWeight:700,letterSpacing:10,color:"#fff",fontFamily:F,marginBottom:6}}>COSMOS</div>
+          <div style={{width:50,height:1,background:"rgba(200,170,255,0.5)",margin:"0 auto 12px"}}/>
+          <p style={{color:"rgba(200,175,255,0.45)",fontSize:12,letterSpacing:3,fontFamily:F,fontWeight:500}}>YOUR BIRTH CHART</p>
+        </div>
+        <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(200,170,255,0.28)",borderRadius:20,padding:"28px 24px"}}>
+          {[["Your name","name","text","Optional"],["Date of birth","date","date",""],["Time of birth","time","time",""]].map(([l,k,t,p])=>(
+            <div key={k} style={{marginBottom:16}}>
+              <label style={LBL}>{l.toUpperCase()}</label>
+              <input type={t} placeholder={p} value={form[k]} onChange={e=>{setForm({...form,[k]:e.target.value});triggerShake();}} style={INP}/>
+            </div>
+          ))}
+          <div style={{marginBottom:24,position:"relative"}}>
+            <label style={LBL}>BIRTH CITY</label>
+            <input value={cityQ} onChange={e=>handleCityInput(e.target.value)} placeholder="Type your city..." style={INP}/>
+            {cityLoading&&<div style={{position:"absolute",right:12,top:38,color:"rgba(200,170,255,0.4)",fontSize:13}}>searching…</div>}
+            {citySuggs.length>0&&(
+              <div style={{position:"absolute",top:"100%",left:0,right:0,background:"#08050f",border:"1px solid rgba(200,170,255,0.25)",borderRadius:12,zIndex:100,overflow:"hidden",marginTop:4,boxShadow:"0 8px 32px rgba(0,0,0,0.8)"}}>
+                {citySuggs.map((c,i)=>(
+                  <div key={i} onClick={()=>selectCity(c)} style={{padding:"10px 16px",cursor:"pointer",fontSize:13,color:"rgba(230,220,255,0.8)",borderBottom:i<citySuggs.length-1?"1px solid rgba(200,170,255,0.1)":"none",fontFamily:F}}>
+                    📍 {c.label}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <button onClick={generate} disabled={!form.date||!form.time} style={{width:"100%",background:!form.date||!form.time?"rgba(150,100,255,0.08)":"rgba(150,100,255,0.22)",border:"1px solid rgba(200,170,255,0.4)",color:!form.date||!form.time?"rgba(210,185,255,0.3)":"#e8deff",padding:14,borderRadius:12,fontSize:14,letterSpacing:3,cursor:!form.date||!form.time?"not-allowed":"pointer",fontFamily:F,fontWeight:600}}>
+            GENERATE CHART
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return(
+    <div style={{minHeight:"100vh",background:"#000005",fontFamily:F,color:"#f0ecff",position:"relative",overflowX:"hidden"}}>
+      <Starfield shake={shake}/>
+      <div style={{maxWidth:880,margin:"0 auto",padding:"22px 16px",position:"relative",zIndex:1}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:26}}>
+          <div>
+            <div style={{fontSize:24,fontWeight:700,letterSpacing:6,color:"#fff",fontFamily:F}}>COSMOS</div>
+            <div style={{fontSize:11,color:"rgba(200,175,255,0.4)",letterSpacing:2,marginTop:3}}>{form.name||"your chart"} · {form.city.split(",")[0]}</div>
+          </div>
+          <button onClick={()=>{setStep("form");setChart(null);}} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(200,170,255,0.2)",color:"rgba(200,175,255,0.55)",borderRadius:20,padding:"7px 18px",cursor:"pointer",fontSize:12,letterSpacing:1,fontFamily:F,fontWeight:500}}>New chart</button>
+        </div>
+
+        <div style={{display:"flex",gap:6,marginBottom:22,overflowX:"auto",paddingBottom:2}}>
+          {TABS.map(t=>(
+            <button key={t.id} onClick={()=>setTab(t.id)} style={{flexShrink:0,background:tab===t.id?"rgba(200,170,255,0.14)":"rgba(255,255,255,0.03)",border:`1px solid ${tab===t.id?"rgba(200,170,255,0.5)":"rgba(200,170,255,0.15)"}`,color:tab===t.id?"#e8deff":"rgba(200,175,255,0.45)",padding:"8px 20px",borderRadius:30,cursor:"pointer",fontSize:12,letterSpacing:1,fontFamily:F,fontWeight:500,whiteSpace:"nowrap"}}>
+              {t.label}
+            </button>
+          ))}
+          <button onClick={()=>window.print()} style={{flexShrink:0,marginLeft:"auto",background:"rgba(255,255,255,0.02)",border:"1px solid rgba(200,170,255,0.12)",color:"rgba(200,175,255,0.3)",borderRadius:30,padding:"8px 16px",cursor:"pointer",fontSize:11,fontFamily:F}}>↓ Save</button>
+        </div>
+
+        {tab==="chart"&&chart&&(
+          <div style={CARD}>
+            <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:18}}>
+              {[["Rising",`${SIGNS[chart._asc.sign]} ${SSYM[chart._asc.sign]}`],["Moon",`${SIGNS[chart.Moon.sign]} ${SSYM[chart.Moon.sign]}`],["Sun",`${SIGNS[chart.Sun.sign]} ${SSYM[chart.Sun.sign]}`],["Place",form.city.split(",")[0]]].map(([k,v])=>(
+                <span key={k} style={{background:"rgba(200,170,255,0.07)",border:"1px solid rgba(200,170,255,0.2)",borderRadius:20,padding:"5px 14px",fontSize:13,color:"#d8ccff",fontFamily:F}}>
+                  <span style={{color:"rgba(200,175,255,0.4)",marginRight:5,fontSize:11}}>{k}</span>{v}
+                </span>
+              ))}
+            </div>
+            <KundliChart chart={chart} onPlanetClick={p=>ask(`Tell me about my ${p} in ${SIGNS[chart[p].sign]}, house ${chart[p].house}. What does it mean for my life?`)}/>
+            <p style={{textAlign:"center",fontSize:12,color:"rgba(200,175,255,0.3)",marginTop:14,letterSpacing:1,fontFamily:F}}>Tap any planet to learn about it</p>
+          </div>
+        )}
+
+        {tab==="planets"&&chart&&(
+          <div style={CARD}>
+            <div style={CARD_T}>Planet positions</div>
+            <p style={{fontSize:13,color:"rgba(200,175,255,0.5)",marginBottom:16,fontFamily:F}}>Tap any row to ask about that planet.</p>
+            <div style={{overflowX:"auto"}}>
+              <table style={{width:"100%",borderCollapse:"separate",borderSpacing:"0 5px"}}>
+                <thead><tr>{["Planet","Sign","House","Nakshatra","Deg"].map(h=>(
+                  <th key={h} style={{fontSize:10,color:"rgba(200,175,255,0.4)",letterSpacing:2,padding:"4px 10px",textAlign:"left",fontWeight:600,fontFamily:F}}>{h.toUpperCase()}</th>
+                ))}</tr></thead>
+                <tbody>{PLANETS.map(p=>(
+                  <tr key={p} style={{cursor:"pointer"}} onClick={()=>ask(`What does ${p} in ${SIGNS[chart[p].sign]}, house ${chart[p].house} mean for me?`)}>
+                    {[
+                      <span style={{color:PCOL[p],fontWeight:700}}>{PSYM[p]} {p}</span>,
+                      <span style={{color:"#e8e0ff"}}>{SSYM[chart[p].sign]} {SIGNS[chart[p].sign]}</span>,
+                      <span style={{color:"#c4a8ff",fontWeight:600}}>H{chart[p].house}</span>,
+                      <span style={{color:"rgba(220,210,255,0.5)",fontSize:12}}>{NAKS[chart[p].nak]}</span>,
+                      <span style={{color:"rgba(200,175,255,0.35)",fontSize:12}}>{chart[p].deg}°</span>,
+                    ].map((cell,ci)=>(
+                      <td key={ci} style={{padding:"11px 10px",background:"rgba(200,170,255,0.05)",borderTop:"1px solid rgba(200,170,255,0.1)",borderBottom:"1px solid rgba(200,170,255,0.1)",borderLeft:ci===0?"1px solid rgba(200,170,255,0.1)":"none",borderRight:ci===4?"1px solid rgba(200,170,255,0.1)":"none",borderRadius:ci===0?"8px 0 0 8px":ci===4?"0 8px 8px 0":"0",fontFamily:F}}>{cell}</td>
+                    ))}
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {tab==="dashas"&&chart&&(
+          <div style={CARD}>
+            <div style={CARD_T}>Vimshottari Dashas</div>
+            <p style={{fontSize:13,color:"rgba(200,175,255,0.5)",marginBottom:16,fontFamily:F}}>Each period carries a different planetary energy. Tap any to ask what it means for you.</p>
+            <div style={{display:"flex",flexDirection:"column",gap:8}}>
+              {chart._dashas.map((d,i)=>{
+                const now=new Date(),active=now>=d.start&&now<=d.end,past=now>d.end;
+                const pct=active?Math.min(100,((now-d.start)/(d.end-d.start))*100):past?100:0;
+                return(
+                  <div key={i} onClick={()=>ask(`I'm in ${d.lord} dasha right now. What does this mean for my life, career and relationships?`)} style={{background:active?"rgba(200,170,255,0.08)":"rgba(255,255,255,0.02)",border:`1px solid ${active?"rgba(200,170,255,0.35)":"rgba(200,170,255,0.1)"}`,borderRadius:12,padding:"13px 16px",opacity:past?0.38:1,cursor:"pointer"}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:active?8:2}}>
+                      <div style={{display:"flex",alignItems:"center",gap:10}}>
+                        {active&&<span style={{width:7,height:7,borderRadius:"50%",background:"#b48fff",display:"inline-block",boxShadow:"0 0 8px #b48fff"}}/>}
+                        <span style={{color:PCOL[d.lord],fontSize:14,fontWeight:600,fontFamily:F}}>{PSYM[d.lord]} {d.lord}</span>
+                        {active&&<span style={{fontSize:10,background:"rgba(200,170,255,0.15)",color:"#c4a8ff",borderRadius:20,padding:"2px 10px",letterSpacing:1,fontFamily:F,fontWeight:600}}>ACTIVE</span>}
+                      </div>
+                      <span style={{fontSize:12,color:"rgba(200,175,255,0.3)",fontFamily:F}}>{d.years.toFixed(1)} yrs</span>
+                    </div>
+                    <div style={{fontSize:12,color:"rgba(200,175,255,0.3)",marginBottom:active?8:0,fontFamily:F}}>{d.start.toLocaleDateString("en-IN",{year:"numeric",month:"short"})} → {d.end.toLocaleDateString("en-IN",{year:"numeric",month:"short"})}</div>
+                    {active&&<div style={{height:3,background:"rgba(200,170,255,0.1)",borderRadius:3}}><div style={{width:`${pct}%`,height:"100%",background:"linear-gradient(90deg,#7c3aed,#38bdf8)",borderRadius:3}}/></div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {tab==="lucky"&&chart&&(()=>{
+          const lord=LL[chart._asc.sign]||"Sun",L=LUCKY[lord]||LUCKY.Sun;
+          const mLord=LL[chart.Moon.sign]||"Moon",ML=LUCKY[mLord]||LUCKY.Moon;
+          const items=[{icon:"💎",label:"Gemstone",val:L.gem,col:L.col},{icon:"🎨",label:"Color",val:L.colorName,col:L.col},{icon:"🔢",label:"Number",val:L.num,col:"#a78bfa"},{icon:"⚗️",label:"Metal",val:L.metal,col:"#94a3b8"},{icon:"📅",label:"Power day",val:L.day,col:"#a78bfa"},{icon:"🌙",label:"Moon gem",val:ML.gem,col:ML.col}];
+          return(
+            <div style={CARD}>
+              <div style={CARD_T}>Lucky attributes</div>
+              <p style={{fontSize:13,color:"rgba(200,175,255,0.5)",marginBottom:18,fontFamily:F}}>Based on your rising sign lord — {lord}.</p>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:18}}>
+                {items.map(item=>(
+                  <div key={item.label} style={{background:"rgba(200,170,255,0.05)",border:"1px solid rgba(200,170,255,0.15)",borderRadius:14,padding:"16px 12px",textAlign:"center"}}>
+                    <div style={{fontSize:22,marginBottom:8}}>{item.icon}</div>
+                    <div style={{color:item.col,fontSize:15,fontWeight:700,marginBottom:4,fontFamily:F}}>{item.val}</div>
+                    <div style={{color:"rgba(200,175,255,0.4)",fontSize:10,letterSpacing:1.5,fontFamily:F,fontWeight:500}}>{item.label.toUpperCase()}</div>
+                  </div>
+                ))}
+              </div>
+              <button onClick={()=>ask("What are my lucky gems, colors and numbers? How should I use them day to day?")} style={BTN}>Ask about your lucky attributes →</button>
+            </div>
+          );
+        })()}
+
+        {tab==="compatibility"&&chart&&(
+          <div style={CARD}>
+            <div style={CARD_T}>Compatibility</div>
+            <p style={{fontSize:13,color:"rgba(200,175,255,0.5)",marginBottom:18,fontFamily:F}}>Enter your partner or friend's details for a compatibility read.</p>
+            <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:12,marginBottom:16}}>
+              {[["Their name","name","text"],["Date of birth","date","date"],["Time of birth","time","time"]].map(([l,k,t])=>(
+                <div key={k}><label style={LBL}>{l.toUpperCase()}</label><input type={t} value={form2[k]} onChange={e=>setForm2({...form2,[k]:e.target.value})} style={INP}/></div>
+              ))}
+              <div style={{position:"relative"}}>
+                <label style={LBL}>THEIR CITY</label>
+                <input value={city2Q} onChange={e=>handleCity2Input(e.target.value)} placeholder="Type city..." style={INP}/>
+                {city2Suggs.length>0&&(
+                  <div style={{position:"absolute",top:"100%",left:0,right:0,background:"#08050f",border:"1px solid rgba(200,170,255,0.2)",borderRadius:10,zIndex:100,overflow:"hidden",marginTop:4}}>
+                    {city2Suggs.map((c,i)=>(
+                      <div key={i} onClick={()=>selectCity2(c)} style={{padding:"9px 14px",cursor:"pointer",fontSize:13,color:"rgba(230,220,255,0.75)",borderBottom:i<city2Suggs.length-1?"1px solid rgba(200,170,255,0.08)":"none",fontFamily:F}}>📍 {c.label}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+            <button onClick={()=>ask(`Check compatibility between ${form.name||"me"} (${SIGNS[chart._asc.sign]} rising, ${SIGNS[chart.Moon.sign]} moon) and ${form2.name||"my partner"} born ${form2.date} at ${form2.time} in ${form2.city}. How do we match? Be honest about strengths and friction.`)} style={BTN}>Check compatibility →</button>
+          </div>
+        )}
+      </div>
+
+      {chart&&(
+        <div style={{position:"fixed",bottom:24,right:24,zIndex:1000}}>
+          <button onClick={()=>setChatOpen(o=>!o)} style={{width:56,height:56,borderRadius:"50%",background:"rgba(255,255,255,0.06)",border:`1px solid rgba(200,170,255,${0.35+glowP*0.25})`,cursor:"pointer",boxShadow:`0 0 ${16+glowP*22}px rgba(180,140,255,${0.25+glowP*0.25})`,fontSize:20,display:"flex",alignItems:"center",justifyContent:"center",transform:chatOpen?"rotate(45deg)":"rotate(0)",transition:"transform .25s,box-shadow .4s",color:"#e0d4ff"}}>
+            {chatOpen?"✕":"✦"}
+          </button>
+          {chatOpen&&(
+            <div style={{position:"absolute",bottom:68,right:0,width:"min(400px,92vw)",height:530,background:"#06040e",border:"1px solid rgba(200,170,255,0.25)",borderRadius:20,display:"flex",flexDirection:"column",boxShadow:"0 20px 80px rgba(0,0,0,0.9)",animation:"su .25s ease"}}>
+              <div style={{padding:"14px 18px",borderBottom:"1px solid rgba(200,170,255,0.12)",display:"flex",alignItems:"center",gap:12,flexShrink:0}}>
+                <div style={{width:32,height:32,borderRadius:"50%",background:"rgba(200,170,255,0.12)",border:"1px solid rgba(200,170,255,0.25)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0,color:"#d8ccff",fontFamily:F,fontWeight:700}}>C</div>
+                <div>
+                  <div style={{color:"#e8e0ff",fontSize:13,letterSpacing:2,fontFamily:F,fontWeight:700}}>COSMOS</div>
+                  <div style={{color:"rgba(200,175,255,0.35)",fontSize:11,fontFamily:F}}>your chart companion</div>
+                </div>
+                <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:6}}>
+                  <span style={{width:6,height:6,borderRadius:"50%",background:"#4ade80",display:"inline-block",boxShadow:"0 0 5px #4ade80"}}/>
+                  <span style={{fontSize:11,color:"rgba(74,222,128,0.6)",fontFamily:F}}>online</span>
+                </div>
+              </div>
+              <div style={{flex:1,overflowY:"auto",padding:14,display:"flex",flexDirection:"column",gap:10}}>
+                {msgs.map((m,i)=>(
+                  <div key={i} style={{display:"flex",flexDirection:"column",alignItems:m.role==="assistant"?"flex-start":"flex-end"}}>
+                    <div style={{background:m.role==="assistant"?"rgba(200,170,255,0.06)":"rgba(150,100,255,0.18)",border:`1px solid ${m.role==="assistant"?"rgba(200,170,255,0.14)":"rgba(200,170,255,0.28)"}`,borderRadius:m.role==="assistant"?"4px 14px 14px 14px":"14px 4px 14px 14px",padding:"10px 14px",maxWidth:"90%"}}>
+                      {m.text.split("\n").map((line,j)=>(
+                        <div key={j} style={{fontSize:13,lineHeight:1.75,color:"rgba(235,228,255,0.85)",marginBottom:line===""?4:0,fontFamily:F}}>{line}</div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {loading&&(
+                  <div>
+                    <div style={{background:"rgba(200,170,255,0.06)",border:"1px solid rgba(200,170,255,0.14)",borderRadius:"4px 14px 14px 14px",padding:"12px 16px",display:"inline-flex",gap:5}}>
+                      {[0,1,2].map(i=><span key={i} style={{width:6,height:6,borderRadius:"50%",background:"#b48fff",display:"inline-block",animationName:"dot",animationDuration:"1.2s",animationDelay:`${i*0.2}s`,animationIterationCount:"infinite"}}/>)}
+                    </div>
+                  </div>
+                )}
+                {msgs.length<=1&&(
+                  <div style={{display:"flex",flexDirection:"column",gap:5,marginTop:4}}>
+                    {["What does my rising sign say about me?","How's my career looking?","Tell me about love and relationships","Do I have Mangal Dosha?","What are my best years coming up?","What does my current dasha mean?"].map((s,i)=>(
+                      <button key={i} onClick={()=>ask(s)} style={{background:"rgba(200,170,255,0.04)",border:"1px solid rgba(200,170,255,0.12)",color:"rgba(210,195,255,0.6)",borderRadius:10,padding:"9px 14px",textAlign:"left",cursor:"pointer",fontSize:13,fontFamily:F}}>{s}</button>
+                    ))}
+                  </div>
+                )}
+                <div ref={bottomRef}/>
+              </div>
+              <div style={{padding:"10px 14px",borderTop:"1px solid rgba(200,170,255,0.1)",display:"flex",gap:8,flexShrink:0}}>
+                <input value={inp} onChange={e=>{setInp(e.target.value);triggerShake();}} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();ask();}}} placeholder="Ask anything…" style={{flex:1,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(200,170,255,0.2)",borderRadius:25,color:"#f0ecff",padding:"9px 16px",fontSize:13,fontFamily:F,outline:"none"}}/>
+                <button onClick={()=>ask()} disabled={loading||!inp.trim()} style={{background:"rgba(200,170,255,0.15)",border:"1px solid rgba(200,170,255,0.3)",color:"#e8deff",width:40,height:40,borderRadius:"50%",cursor:"pointer",fontSize:16,opacity:loading||!inp.trim()?0.3:1,flexShrink:0}}> → </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
